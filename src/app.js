@@ -19,6 +19,11 @@ function createApp() {
 
   // Cabeceras de seguridad (y quita X-Powered-By, que revela que usamos Express).
   app.use(requestLogger);
+  // Cada evento de Sentry lleva el reqId: es el puente con las líneas de log de esa petición.
+  app.use((req, res, next) => {
+    Sentry.setTag('reqId', req.id);
+    next();
+  });
   app.use(metricsMiddleware);
   app.use(helmet());
   // Los cuerpos JSON de esta API son pequeños: credenciales y poco más.
