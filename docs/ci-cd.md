@@ -5,7 +5,7 @@
 | Workflow | Cuándo | Qué hace |
 | --- | --- | --- |
 | `ci.yml` | Lo llaman los otros tres | Lint y tests con PostgreSQL, `npm audit` de producción, búsqueda de secretos con gitleaks y `docker build`. |
-| `pr.yml` | Pull request contra `develop` | `ci.yml` y además la auditoría de seguridad de Claude Code: deja un comentario en el PR y bloquea el merge si encuentra algo crítico o alto. |
+| `pr.yml` | Pull request contra `develop` o `main` | `ci.yml`, la auditoría de seguridad de Claude Code (deja un comentario en el PR y bloquea el merge si encuentra algo crítico o alto) y el code review de Claude Code (comentarios en las líneas del PR, informativo). |
 | `staging.yml` | Push a `main` (al integrar la release) | `ci.yml`, despliegue automático en el entorno `staging` de Railway y comprobación de `/health`. |
 | `production.yml` | Push de un tag `v*` | Comprueba que el tag apunta a un commit de `main`, `ci.yml`, despliegue en el entorno `production` de Railway (tras la aprobación manual) y comprobación de `/health`. |
 
@@ -29,7 +29,7 @@ En *Settings → Environments*, crea `staging` y `production`. En cada uno, aña
 
 En `production`, activa **Required reviewers**: el despliegue esperará a que alguien lo apruebe. En *Deployment branches and tags*, elige **Selected branches and tags** y añade la regla de tag `v*`, para que este entorno (y su token) solo se pueda usar desde un tag de versión. En `staging`, limita igual el entorno a la rama `main`.
 
-En *Settings → Secrets and variables → Actions*, añade el secreto `ANTHROPIC_API_KEY` a nivel de repositorio. Lo usa la revisión del agente. Instala también la app de Claude en el repositorio (en Claude Code, con `/install-github-app`).
+En *Settings → Secrets and variables → Actions*, añade el secreto `CLAUDE_CODE_OAUTH_TOKEN` a nivel de repositorio. Lo usan la revisión de seguridad y el code review del agente. Se genera con `claude setup-token` en Claude Code y va ligado a tu suscripción Pro o Max, así que no hace falta pagar una clave de API aparte (con `gh secret set CLAUDE_CODE_OAUTH_TOKEN` lo pegas sin que quede en el historial). Si prefieres una clave de API de la Claude Console, guárdala como `ANTHROPIC_API_KEY` y cambia `claude_code_oauth_token` por `anthropic_api_key` en `pr.yml`. Instala también la app de Claude en el repositorio (en Claude Code, con `/install-github-app`).
 
 ## 3. Protección de ramas
 
@@ -47,10 +47,12 @@ Añade también `Revisión de seguridad (Claude Code)` como check obligatorio en
 Ten en cuenta sus límites:
 
 - Puede dar falsos positivos.
-- Cada ejecución cuesta dinero de la clave de API.
+- Cada ejecución gasta del límite de uso de tu suscripción.
 - Un PR malicioso podría intentar convencerle de que todo está bien (prompt injection).
 
 Por eso complementa la revisión de una persona, pero no la sustituye.
+
+El job `Code review (Claude Code)` **no** se marca como obligatorio: comenta en las líneas del PR, pero no bloquea.
 
 ## 4. Flujo de trabajo (Oneflow, siempre con pull requests e historia lineal)
 
