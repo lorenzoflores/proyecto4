@@ -1,4 +1,5 @@
-# En cada pull request contra develop o main: comprobaciones + revisión de seguridad del agente.
+# En cada pull request contra develop o main: comprobaciones, revisión de seguridad del agente
+# (bloquea) y code review del agente con comentarios en las líneas (informativo, no bloquea).
 name: Pull request
 
 on:
@@ -31,7 +32,8 @@ jobs:
           fetch-depth: 0
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Token de la suscripción Pro/Max de Claude (claude setup-token), no una clave de API de pago.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             Eres un revisor de seguridad. Revisa SOLO los cambios de este pull request
             (git diff origin/${{ github.base_ref }}...HEAD) en una API de ficheros con Node y Express.
@@ -63,3 +65,29 @@ jobs:
             echo "::error::La auditoría del agente ha encontrado problemas críticos o altos (ver el comentario del PR)."
             exit 1
           fi
+
+  # Code review: comenta en las líneas del PR. Es informativo: no se marca como check obligatorio.
+  code-review:
+    name: Code review (Claude Code)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR: ${{ github.event.pull_request.number }}
+            Haz un code review de este pull request (gh pr diff). Céntrate en errores
+            de lógica, casos límite, legibilidad y tests que faltan; la seguridad la
+            revisa otro job. Comenta en la línea afectada, en español, máximo 5
+            comentarios. Si no hay nada relevante, no comentes.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*)"
